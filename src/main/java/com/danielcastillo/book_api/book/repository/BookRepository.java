@@ -11,5 +11,5 @@ public interface BookRepository extends MongoRepository<Book,String> {
     List<Book> findByUserId(String userId);
 
     Optional<Book> findByIdAndUserId(String id, String userId);
-
+    void deleteAllByUserId(String userId);
 }

@@ -6,14 +6,14 @@ import java.util.Optional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.danielcastillo.book_api.book.repository.BookRepository;
 import com.danielcastillo.book_api.common.exception.EmailAlreadyExistsException;
-import com.danielcastillo.book_api.common.exception.EmailDoesntExistsException;
 import com.danielcastillo.book_api.common.exception.InvalidCredentialsException;
-import com.danielcastillo.book_api.common.exception.InvalidUserDataException;
 import com.danielcastillo.book_api.common.exception.InvalidUserDataException;
 import com.danielcastillo.book_api.security.JwtService;
 import com.danielcastillo.book_api.user.dto.ChangePasswordRequest;
 import com.danielcastillo.book_api.user.dto.CreateUserRequest;
+import com.danielcastillo.book_api.user.dto.DeleteUserRequest;
 import com.danielcastillo.book_api.user.dto.LoginRequest;
 import com.danielcastillo.book_api.user.dto.LoginResponse;
 import com.danielcastillo.book_api.user.dto.UpdateUserRequest;
@@ -27,11 +27,15 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final BookRepository bookRepository;
 
-    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
+        BookRepository bookRepository
+    ) {
         this.userRepository = userRepository; // spring inyecta el bean
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.bookRepository = bookRepository;
     }
 
     // creación de usuario
@@ -90,8 +94,8 @@ public class UserService {
     }
 
     public UserResponse updateUser(String userId, UpdateUserRequest updateUserRequest) {
-        Optional<User> optionalUser = userRepository.findById(userId);
-        User user = optionalUser.orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        
+        User user = verifyUser(userId);
 
         if (updateUserRequest.email().isBlank())
             throw new InvalidUserDataException("El email no puede estar vacío");
@@ -133,8 +137,8 @@ public class UserService {
     }
 
     public void changePassword(String userId, ChangePasswordRequest changePasswordRequest) {
-        Optional<User> optionalUser = userRepository.findById(userId);
-        User user = optionalUser.orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+        
+        User user = verifyUser(userId);
 
         if (!passwordEncoder.matches(
                 changePasswordRequest.currentPassword(),
@@ -148,6 +152,31 @@ public class UserService {
         );
 
         userRepository.save(user);
+    }
+
+    public void deleteUser(String userId, DeleteUserRequest deleteUserRequest)
+    {
+        User user = verifyUser(userId);
+
+        //para mayor seguridad, pediremos contraseña del usuario para verificar que quiere
+        //eliminar su cuenta
+
+        if(!passwordEncoder.matches(user.getPassword(),deleteUserRequest.currentPassword()))
+            throw new InvalidCredentialsException("Contraseña incorrecta.");
+
+
+        bookRepository.deleteAllByUserId(userId); //eliminamos todos los libros pertenecientes al usuario
+        userRepository.delete(user);
+
+    }
+
+
+    public User verifyUser(String userId)
+    {
+        Optional<User> userOptional = userRepository.findById(userId);
+        User user = userOptional.orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+
+        return user;
     }
 
     private String userNormalizedEmail(String email) {
