@@ -9,10 +9,14 @@ import org.springframework.stereotype.Service;
 import com.danielcastillo.book_api.common.exception.EmailAlreadyExistsException;
 import com.danielcastillo.book_api.common.exception.EmailDoesntExistsException;
 import com.danielcastillo.book_api.common.exception.InvalidCredentialsException;
+import com.danielcastillo.book_api.common.exception.InvalidUserDataException;
+import com.danielcastillo.book_api.common.exception.InvalidUserDataException;
 import com.danielcastillo.book_api.security.JwtService;
+import com.danielcastillo.book_api.user.dto.ChangePasswordRequest;
 import com.danielcastillo.book_api.user.dto.CreateUserRequest;
 import com.danielcastillo.book_api.user.dto.LoginRequest;
 import com.danielcastillo.book_api.user.dto.LoginResponse;
+import com.danielcastillo.book_api.user.dto.UpdateUserRequest;
 import com.danielcastillo.book_api.user.dto.UserResponse;
 import com.danielcastillo.book_api.user.model.User;
 import com.danielcastillo.book_api.user.repository.UserRepository;
@@ -30,13 +34,12 @@ public class UserService {
         this.jwtService = jwtService;
     }
 
-
-    //creación de usuario
+    // creación de usuario
     public UserResponse createUser(CreateUserRequest userRequest) {
 
-        String normalizedEmail = userRequest.email().trim().toLowerCase(Locale.ROOT);
+        String normalizedEmail = userNormalizedEmail(userRequest.email());
 
-        if (userRepository.exiexistsByEmail(normalizedEmail)) {
+        if (userRepository.existsByemail(normalizedEmail)) {
             throw new EmailAlreadyExistsException(
                     "Ya existe un usuario con este correo");
         }
@@ -58,20 +61,13 @@ public class UserService {
                 savedUser.getEmail());
     }
 
-    //Login de usuario
+    // Login de usuario
     public LoginResponse loginUser(LoginRequest loginRequest) {
-        String normalizedEmail = loginRequest.email().trim().toLowerCase();
-
-        if (!userRepository.exiexistsByEmail(normalizedEmail)) {
-            throw new EmailDoesntExistsException(
-                    "Credenciales incorrectas. Revisa correo o contraseña");
-        }
+        String normalizedEmail = userNormalizedEmail(loginRequest.email());
 
         Optional<User> optionalUser = userRepository.findByEmail(normalizedEmail);
 
         User user = optionalUser.orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
-
-
 
         if (!passwordEncoder.matches(
                 loginRequest.password(),
@@ -82,16 +78,80 @@ public class UserService {
         String token = jwtService.generateToken(user);
 
         UserResponse responseUser = new UserResponse(
-            user.getId(),
-            user.getName(),
-            user.getLastName(),
-            user.getEmail()
-        );
-        //correo y contraseña correctos
+                user.getId(),
+                user.getName(),
+                user.getLastName(),
+                user.getEmail());
+        // correo y contraseña correctos
         return new LoginResponse(
-            token,
-            responseUser
+                token,
+                responseUser);
+
+    }
+
+    public UserResponse updateUser(String userId, UpdateUserRequest updateUserRequest) {
+        Optional<User> optionalUser = userRepository.findById(userId);
+        User user = optionalUser.orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+
+        if (updateUserRequest.email().isBlank())
+            throw new InvalidUserDataException("El email no puede estar vacío");
+
+        if (updateUserRequest.name().isBlank())
+            throw new InvalidUserDataException("El nombre no puede estar vacío");
+
+        if (updateUserRequest.lastName().isBlank())
+            throw new InvalidUserDataException("El apellido no puede estar vacío");
+
+        String name = updateUserRequest.name().trim();
+
+        String email = userNormalizedEmail(updateUserRequest.email());
+
+        String lastName = updateUserRequest.lastName();
+
+        // tengo que mirar si el correo ha cambiado
+        // si ha cambiado, no puede coincidir con otro que ya exista
+        boolean isEqual = email.equals(user.getEmail());
+
+        if (!isEqual) // el correo ha cambiado, tengo que mirar en la BD que no exista otro user con
+                      // este correo
+        {
+            if (userRepository.existsByemail(email))
+                throw new EmailAlreadyExistsException("Este correo ya existe");
+        }
+
+        user.setEmail(email);
+        user.setLastName(lastName);
+        user.setName(name);
+
+        userRepository.save(user);
+
+        return new UserResponse(
+                user.getId(),
+                user.getName(),
+                user.getLastName(),
+                user.getEmail());
+    }
+
+    public void changePassword(String userId, ChangePasswordRequest changePasswordRequest) {
+        Optional<User> optionalUser = userRepository.findById(userId);
+        User user = optionalUser.orElseThrow(() -> new RuntimeException("Usuario no encontrado"));
+
+        if (!passwordEncoder.matches(
+                changePasswordRequest.currentPassword(),
+                user.getPassword())) {
+            throw new InvalidCredentialsException(
+                    "La contraseña actual es incorrecta");
+        }
+
+        user.setPassword(
+            passwordEncoder.encode(changePasswordRequest.newPassword())
         );
+
+        userRepository.save(user);
+    }
+
+    private String userNormalizedEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
 
     }
 

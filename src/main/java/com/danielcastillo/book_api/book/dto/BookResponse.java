@@ -13,8 +13,6 @@ public record BookResponse(
         BigDecimal price,
         BookState state,
         String photoUrl
-
-
 ) {
 
 
