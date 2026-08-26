@@ -5,14 +5,12 @@ import java.math.BigDecimal;
 import com.danielcastillo.book_api.book.model.BookState;
 
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
 public record ModifyBookRequest (
-
-        String id,
 
         @NotBlank(message =  "El titulo es obligatorio")
         @Size(min = 3, message = "Mínimo 3 caracteres para el título")
@@ -20,7 +18,8 @@ public record ModifyBookRequest (
 
         @NotBlank(message =  "El autor es obligatorio")
         String author,
-        @NotEmpty(message = "Introduce un número")
+
+        @NotNull(message = "Introduce un número")
         @Positive(message = "Las páginas no pueden ser negativas o cero")
         Integer pages,
 

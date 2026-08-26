@@ -71,14 +71,15 @@ public class BookController {
         return ResponseEntity.status(HttpStatus.CREATED).body(book); //esta forma para el post
     }
 
-    @PutMapping("/modifyBook")
+    @PutMapping("/modifyBook/{bookId}")
     public ResponseEntity<BookResponse> modifyBook(
         @AuthenticationPrincipal Jwt jwt,
+        @PathVariable("bookId") String bookId,
         @Valid @RequestBody ModifyBookRequest modifyBookRequest
     )
     {
         String userId = jwt.getSubject();
-        BookResponse book = bookService.modifyBook(userId, modifyBookRequest);
+        BookResponse book = bookService.modifyBook(userId,bookId, modifyBookRequest);
         return ResponseEntity.ok(book);
     }
 
