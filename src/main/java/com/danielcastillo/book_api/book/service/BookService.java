@@ -1,6 +1,7 @@
 package com.danielcastillo.book_api.book.service;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -31,13 +32,32 @@ public class BookService {
     }   
     
 
-    public List<Book> getUserBooks(String userId)
+    public List<BookResponse> getUserBooks(String userId)
     {
         User user = userService.verifyUser(userId);
 
         List<Book> books = bookRepository.findByUserId(user.getId());
 
-        return books;
+        List<BookResponse> allBooks = new ArrayList<>();
+
+        for(Book book: books)
+        {
+            allBooks.add(
+                new BookResponse(
+                    book.getId(),
+                    book.getTitle(),
+                    book.getAuthor(),
+                    book.getPages(),
+                    book.getPagesRead(),
+                    book.getPrice(),
+                    book.getState(),
+                    book.getPhotoUrl()
+                )
+            );
+        }
+
+
+        return allBooks;
 
     }
 
@@ -150,8 +170,4 @@ public class BookService {
 
     }
 
-
-
-
-    
 }
